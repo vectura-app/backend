@@ -15,6 +15,14 @@ kotlin {
     jvmToolchain(21)
 }
 
+ktor {
+    openApi {
+        enabled = true
+        codeInferenceEnabled = true
+        onlyCommented = false
+    }
+}
+
 dependencies {
     implementation(project(":database"))
 
@@ -25,6 +33,8 @@ dependencies {
     implementation(ktorLibs.server.cors)
     implementation(ktorLibs.server.compression)
     implementation(ktorLibs.serialization.kotlinx.json)
+    implementation("io.ktor:ktor-server-routing-openapi:3.5.0")
+    implementation("io.ktor:ktor-server-swagger:3.5.0")
 
     implementation("ch.qos.logback:logback-classic:1.5.18")
 

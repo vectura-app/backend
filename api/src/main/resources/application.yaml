@@ -5,3 +5,4 @@ ktor:
     modules:
       - com.github.vectura.backend.api.PluginsKt.configurePlugins
       - com.github.vectura.backend.api.RoutingKt.configureRouting
+      - com.github.vectura.backend.api.DocumentationKt.configureDocumentation
