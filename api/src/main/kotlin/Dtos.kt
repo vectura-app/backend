@@ -1,11 +1,10 @@
 package com.github.vectura.backend.api
 
 import com.github.vectura.backend.database.tables.*
+import com.github.vectura.backend.database.queries.tripShapeGeoJson
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.ResultRow
 
 @Serializable
@@ -132,46 +131,14 @@ data class ShapeDto(
 ) {
     companion object {
         fun fromQuery(row: ResultRow): ShapeDto? {
-            val geom = row[ShapeTable.geometry] ?: return null
+            val geom = row.getOrNull(tripShapeGeoJson) ?: return null
             return ShapeDto(
                 shapeId = row[ShapeTable.shapeId],
                 cityName = row[ShapeTable.cityName],
-                geometry = parseWktGeometry(geom)
+                geometry = Json.parseToJsonElement(geom) as JsonObject
             )
         }
 
-        private fun parseWktGeometry(wkt: String): JsonObject {
-            val t = wkt.trim()
-            return when {
-                t.startsWith("LINESTRING") -> {
-                    val coords = t.removePrefix("LINESTRING").trimStart('(').trimEnd(')')
-                    val points = coords.split(",").map { pt ->
-                        val (lon, lat) = pt.trim().split("\\s+".toRegex())
-                        JsonArray(listOf(JsonPrimitive(lon.toDouble()), JsonPrimitive(lat.toDouble())))
-                    }
-                    JsonObject(mapOf(
-                        "type" to JsonPrimitive("LineString"),
-                        "coordinates" to JsonArray(points)
-                    ))
-                }
-                t.startsWith("MULTILINESTRING") -> {
-                    val inner = t.removePrefix("MULTILINESTRING").trimStart('(').trimEnd(')')
-                    val lines = inner.split("\\),\\s*\\(".toRegex()).map { seg ->
-                        val coords = seg.trimStart('(').trimEnd(')')
-                        val points = coords.split(",").map { pt ->
-                            val (lon, lat) = pt.trim().split("\\s+".toRegex())
-                            JsonArray(listOf(JsonPrimitive(lon.toDouble()), JsonPrimitive(lat.toDouble())))
-                        }
-                        JsonArray(points)
-                    }
-                    JsonObject(mapOf(
-                        "type" to JsonPrimitive("MultiLineString"),
-                        "coordinates" to JsonArray(lines)
-                    ))
-                }
-                else -> throw IllegalArgumentException("Unsupported geom type: ${t.take(30)}")
-            }
-        }
     }
 }
 

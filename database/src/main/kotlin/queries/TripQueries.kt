@@ -7,11 +7,16 @@ import com.github.vectura.backend.database.tables.ShapeTable
 import com.github.vectura.backend.database.tables.TripTable
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.CustomFunction
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+
+// Convert PostGIS geography in SQL instead of passing driver-specific hex EWKB to the API.
+val tripShapeGeoJson = CustomFunction<String>("ST_AsGeoJSON", TextColumnType(), ShapeTable.geometry)
 
 /**
  * Returns a specific trip by city and trip ID, joined with its route, agency, and shape.
@@ -47,7 +52,7 @@ fun getTripByCityAndTrip(
                             (TripTable.shapeId eq ShapeTable.shapeId)
                 }
             )
-            .selectAll()
+            .select(TripTable.columns + RouteTable.columns + AgencyTable.columns + ShapeTable.columns + tripShapeGeoJson)
             .where {
                 (TripTable.cityName eq cityName) and
                         (TripTable.tripId eq tripId)
