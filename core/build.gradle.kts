@@ -16,6 +16,7 @@ repositories {
 
 dependencies {
     testImplementation(kotlin("test"))
+    implementation(libs.koin.core)
 
     implementation("tools.jackson.core:jackson-databind:3.2.0")
     implementation("tools.jackson.dataformat:jackson-dataformat-yaml:3.2.0")

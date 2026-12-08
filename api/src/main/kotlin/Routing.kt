@@ -1,26 +1,23 @@
 package com.github.vectura.backend.api
 
-import com.github.vectura.backend.database.queries.getAgenciesByCity
-import com.github.vectura.backend.database.queries.getAllCities
-import com.github.vectura.backend.database.queries.getRoutesByCity
-import com.github.vectura.backend.database.queries.getShapeByCityForTrip
-import com.github.vectura.backend.database.queries.getStopTimesByCityAndTrip
-import com.github.vectura.backend.database.queries.getStopTimesByCityForStop
-import com.github.vectura.backend.database.queries.getStopTimesByCityForStopOnDate
-import com.github.vectura.backend.database.queries.getStopTimesByCityNext
-import com.github.vectura.backend.database.queries.getStopsByBox
-import com.github.vectura.backend.database.queries.getStopsByCity
-import com.github.vectura.backend.database.queries.getTripByCityAndTrip
+import com.github.vectura.backend.database.repositories.*
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import io.ktor.utils.io.ExperimentalKtorApi
+import io.ktor.utils.io.*
 import kotlinx.datetime.LocalDate
-
+import org.koin.ktor.ext.inject
 
 @OptIn(ExperimentalKtorApi::class)
 fun Application.configureRouting() {
+    val agencyRepository: AgencyRepository by inject()
+    val stopRepository: StopRepository by inject()
+    val routeRepository: RouteRepository by inject()
+    val tripRepository: TripRepository by inject()
+    val stopTimeRepository: StopTimeRepository by inject()
+    val cityRepository: CityRepository by inject()
+
     routing {
         get("/") {
             call.respondText("Vectura API")
@@ -28,25 +25,23 @@ fun Application.configureRouting() {
 
         route("/api/v1") {
             get("cities") {
-                val cities = getAllCities().map { CityDto.fromQuery(it) }
+                val cities = cityRepository.findAll()
                 call.respond(cities)
             }
 
-            // ── Agencies ────────────────────────────────────────────────────
             get("{city}/agencies") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
                 )
-                val agencies = getAgenciesByCity(city).map { AgencyDto.fromQuery(it) }
+                val agencies = agencyRepository.findByCity(city)
                 call.respond(agencies)
             }
 
-            // ── Stops ───────────────────────────────────────────────────────
             get("{city}/stops") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
                 )
-                val stops = getStopsByCity(city).map { StopDto.fromQuery(it) }
+                val stops = stopRepository.findByCity(city)
                 call.respond(stops)
             }
 
@@ -70,20 +65,18 @@ fun Application.configureRouting() {
                     ?: return@get call.respondText(
                         "Missing or invalid maxLat", status = HttpStatusCode.BadRequest
                     )
-                val stops = getStopsByBox(city, minLon, minLat, maxLon, maxLat).map { StopDto.fromQuery(it) }
+                val stops = stopRepository.findByBbox(city, minLon, minLat, maxLon, maxLat)
                 call.respond(stops)
             }
 
-            // ── Routes (with agency info) ───────────────────────────────────
             get("{city}/routes") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
                 )
-                val routes = getRoutesByCity(city).map { RouteDto.fromQuery(it) }
+                val routes = routeRepository.findByCity(city)
                 call.respond(routes)
             }
 
-            // ── Stop times for a stop ───────────────────────────────────────
             get("{city}/stops/{stopId}/times") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
@@ -91,11 +84,10 @@ fun Application.configureRouting() {
                 val stopId = call.parameters["stopId"] ?: return@get call.respondText(
                     "Missing stopId parameter", status = HttpStatusCode.BadRequest
                 )
-                val stopTimes = getStopTimesByCityForStop(city, stopId).map { StopTimeDto.fromQuery(it) }
+                val stopTimes = stopTimeRepository.findByCityAndStop(city, stopId)
                 call.respond(stopTimes)
             }
 
-            // ── Stop times for a stop on a specific date ────────────────────
             get("{city}/stops/{stopId}/times/{date}") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
@@ -114,11 +106,10 @@ fun Application.configureRouting() {
                         status = HttpStatusCode.BadRequest
                     )
                 }
-                val stopTimes = getStopTimesByCityForStopOnDate(city, stopId, date).map { StopTimeDto.fromQuery(it) }
+                val stopTimes = stopTimeRepository.findByCityAndStopOnDate(city, stopId, date)
                 call.respond(stopTimes)
             }
 
-            // ── Next departures for today ───────────────────────────────────
             get("{city}/stops/{stopId}/next") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
@@ -126,11 +117,10 @@ fun Application.configureRouting() {
                 val stopId = call.parameters["stopId"] ?: return@get call.respondText(
                     "Missing stopId parameter", status = HttpStatusCode.BadRequest
                 )
-                val stopTimes = getStopTimesByCityNext(city, stopId).map { StopTimeDto.fromQuery(it) }
+                val stopTimes = stopTimeRepository.findNextByCityAndStop(city, stopId)
                 call.respond(stopTimes)
             }
 
-            // ── Trip by ID (with route, agency, shape & stop times) ──────────
             get("{city}/trips/{tripId}") {
                 val city = call.parameters["city"] ?: return@get call.respondText(
                     "Missing city parameter", status = HttpStatusCode.BadRequest
@@ -138,26 +128,13 @@ fun Application.configureRouting() {
                 val tripId = call.parameters["tripId"] ?: return@get call.respondText(
                     "Missing tripId parameter", status = HttpStatusCode.BadRequest
                 )
-                val trip = getTripByCityAndTrip(city, tripId)
+                val trip = tripRepository.findByCityAndTrip(city, tripId)
                 if (trip != null) {
-                    val stopTimes = getStopTimesByCityAndTrip(city, tripId)
-                        .map { StopTimeDto.fromQuery(it) }
-                    call.respond(TripDto.fromQuery(trip, stopTimes))
+                    val stopTimes = stopTimeRepository.findByCityAndTrip(city, tripId)
+                    call.respond(trip.copy(stopTimes = stopTimes))
                 } else {
                     call.respondText("Trip not found", status = HttpStatusCode.NotFound)
                 }
-            }
-
-            // ── Shapes for a trip ───────────────────────────────────────────
-            get("{city}/trips/{tripId}/shape") {
-                val city = call.parameters["city"] ?: return@get call.respondText(
-                    "Missing city parameter", status = HttpStatusCode.BadRequest
-                )
-                val tripId = call.parameters["tripId"] ?: return@get call.respondText(
-                    "Missing tripId parameter", status = HttpStatusCode.BadRequest
-                )
-                val shape = getShapeByCityForTrip(city, tripId)
-                call.respond(shape)
             }
         }
     }

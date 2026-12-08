@@ -6,8 +6,10 @@ import com.github.vectura.backend.core.config.ConfigParser
 import java.io.File
 import com.github.vectura.backend.core.parser.loadAllFromConfig
 import com.github.vectura.backend.core.sync.launchSyncHandler
+import com.github.vectura.backend.database.di.databaseModule
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import org.koin.core.context.startKoin
 import kotlin.system.exitProcess
 
 suspend fun main() {
@@ -25,6 +27,10 @@ suspend fun main() {
         .load()
 
     dotenv.entries().forEach { System.setProperty(it!!.key, it.value) }
+
+    startKoin {
+        modules(databaseModule)
+    }
 
     coroutineScope {
         log.info("Preloading sources")

@@ -33,6 +33,10 @@ dependencies {
     implementation(ktorLibs.server.cors)
     implementation(ktorLibs.server.compression)
     implementation(ktorLibs.serialization.kotlinx.json)
+
+    implementation(libs.koin.core)
+    implementation("io.insert-koin:koin-ktor:4.2.2")
+
     implementation("io.ktor:ktor-server-routing-openapi:3.5.0")
     implementation("io.ktor:ktor-server-swagger:3.5.0")
 

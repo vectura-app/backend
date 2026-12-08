@@ -3,15 +3,15 @@ package com.github.vectura.backend.core.parser
 import com.github.vectura.backend.core.config.Config
 import com.github.vectura.backend.core.log
 import com.github.vectura.backend.database.Importer
-import com.github.vectura.backend.database.config.DatabaseConfig
 import com.github.vectura.backend.parser.ParserInterface
+import org.koin.core.context.GlobalContext
 import java.net.URLClassLoader
 import kotlin.system.exitProcess
 import java.net.URI
 import kotlin.collections.forEach
 import kotlin.time.Clock
 
-private fun connectToDatabase(): Importer {
+private fun getImporter(): Importer {
     if (System.getProperty("DB_URL").isNullOrBlank()) {
         log.error("Cannot find DB_URL")
         exitProcess(1)
@@ -25,16 +25,14 @@ private fun connectToDatabase(): Importer {
         exitProcess(1)
     }
 
-    val db = runCatching { DatabaseConfig.connect() }.getOrElse { it ->
+    return runCatching { GlobalContext.get().get<Importer>() }.getOrElse { it ->
         log.error("Cannot connect to the db: $it")
         exitProcess(1)
     }
-
-    return Importer(db)
 }
 
 fun loadAllFromConfig(config: List<Config.Source>) {
-    val importer = connectToDatabase()
+    val importer = getImporter()
 
     config.forEach { source ->
         loadSingleFromConfigEntry(source, importer)
@@ -43,7 +41,7 @@ fun loadAllFromConfig(config: List<Config.Source>) {
 }
 
 fun loadSingleFromConfigEntry(source: Config.Source, imp: Importer? = null) {
-    val importer = imp?: connectToDatabase()
+    val importer = imp?: getImporter()
     importer.ensureSchema()
     importer.prepareCity(source.sourceId)
 

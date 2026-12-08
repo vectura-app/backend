@@ -8,7 +8,6 @@ import com.github.vectura.backend.parser.types.Shape
 import com.github.vectura.backend.parser.types.Stop
 import com.github.vectura.backend.parser.types.StopTime
 import com.github.vectura.backend.parser.types.Trip
-import java.io.OutputStream
 
 interface ParserInterface {
     fun configureModule(configurator: Configurator)
